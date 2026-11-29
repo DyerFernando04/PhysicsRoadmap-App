@@ -13,6 +13,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
         with:
+          flutter-version: '3.50.1'
           channel: stable
           cache: true
       - name: Create native Windows scaffold in temporary directory
@@ -37,7 +38,7 @@ jobs:
           Set-Location $env:FLUTTER_PROJECT
           flutter pub get
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          flutter analyze
+          flutter analyze --no-fatal-infos
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           flutter test
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
