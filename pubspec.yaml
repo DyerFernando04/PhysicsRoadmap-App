@@ -1,0 +1,14 @@
+name: physics_roadmap
+description: An offline-first physics learning application.
+publish_to: none
+version: 0.0.1+1
+environment:
+  sdk: '>=3.6.0 <4.0.0'
+dependencies:
+  flutter:
+    sdk: flutter
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+flutter:
+  uses-material-design: true

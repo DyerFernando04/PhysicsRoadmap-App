@@ -1,0 +1,78 @@
+name: Build Physics Roadmap (Windows)
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Create native Windows scaffold in temporary directory
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $project = Join-Path $env:RUNNER_TEMP 'physics_roadmap'
+          flutter --version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          flutter create --no-pub --platforms=windows --org com.dyerfernando04 --project-name physics_roadmap $project
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Remove-Item "$project/lib", "$project/test" -Recurse -Force
+          Copy-Item lib, test -Destination $project -Recurse
+          Copy-Item pubspec.yaml, analysis_options.yaml -Destination $project -Force
+          Copy-Item branding/app_icon.ico -Destination "$project/windows/runner/resources/app_icon.ico" -Force
+          $main = Join-Path $project 'windows/runner/main.cpp'
+          (Get-Content $main -Raw).Replace('L"physics_roadmap"', 'L"Physics Roadmap"') | Set-Content $main -Encoding utf8
+          "FLUTTER_PROJECT=$project" >> $env:GITHUB_ENV
+      - name: Resolve dependencies, analyze and test
+        shell: pwsh
+        run: |
+          Set-Location $env:FLUTTER_PROJECT
+          flutter pub get
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          flutter analyze
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          flutter test
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Compile Windows release
+        shell: pwsh
+        run: |
+          Set-Location $env:FLUTTER_PROJECT
+          flutter build windows --release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Package complete Windows application
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $build = Join-Path $env:FLUTTER_PROJECT 'build/windows'
+          $exe = Get-ChildItem $build -Recurse -Filter 'physics_roadmap.exe' -File | Where-Object { $_.Directory.Name -eq 'Release' -and (Test-Path (Join-Path $_.Directory.FullName 'flutter_windows.dll')) } | Select-Object -First 1
+          if (-not $exe) { throw 'Compiled Windows bundle not found.' }
+          $out = Join-Path $env:RUNNER_TEMP 'PhysicsRoadmap-Windows-x64'
+          New-Item -ItemType Directory -Path $out -Force | Out-Null
+          Copy-Item (Join-Path $exe.Directory.FullName '*') -Destination $out -Recurse -Force
+          if (-not (Test-Path "$out/data/flutter_assets")) { throw 'Flutter assets missing.' }
+          # Bundle app-local Microsoft runtime from the runner's redistributable directory when available.
+          $vswhere = "${env:ProgramFiles(x86)}/Microsoft Visual Studio/Installer/vswhere.exe"
+          if (Test-Path $vswhere) {
+            $vs = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+            if ($vs) {
+              $redist = Get-ChildItem "$vs/VC/Redist/MSVC" -Directory -ErrorAction SilentlyContinue | Sort-Object { [version]$_.Name } -Descending | ForEach-Object { Get-ChildItem "$($_.FullName)/x64" -Directory -Filter 'Microsoft.VC*.CRT' -ErrorAction SilentlyContinue } | Select-Object -First 1
+              if ($redist) { Copy-Item "$($redist.FullName)/*.dll" -Destination $out -Force }
+            }
+          }
+          Copy-Item docs/WINDOWS-RUN.txt -Destination "$out/START-HERE.txt"
+          "BUNDLE_PATH=$out" >> $env:GITHUB_ENV
+      - name: Upload Windows ZIP artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: PhysicsRoadmap-v0.0.1-Windows-x64
+          path: ${{ env.BUNDLE_PATH }}/
+          if-no-files-found: error
+          retention-days: 14
