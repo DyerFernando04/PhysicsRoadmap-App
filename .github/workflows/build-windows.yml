@@ -1,4 +1,4 @@
-name: Build Physics Roadmap (Windows)
+name: Build Physics Roadmap (C++ Windows)
 on:
   workflow_dispatch:
   push:
@@ -8,72 +8,51 @@ permissions:
 jobs:
   windows:
     runs-on: windows-2022
-    timeout-minutes: 40
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - uses: subosito/flutter-action@v2
+      - uses: jurplel/install-qt-action@v4
         with:
-          flutter-version: '3.50.1'
-          channel: stable
+          version: '6.8.3'
+          host: windows
+          target: desktop
+          arch: win64_msvc2022_64
           cache: true
-      - name: Create native Windows scaffold in temporary directory
+      - name: Configure CMake
+        shell: pwsh
+        run: cmake -S . -B build -G 'Visual Studio 17 2022' -A x64 "-DCMAKE_PREFIX_PATH=$env:QT_ROOT_DIR" -DBUILD_TESTING=ON
+      - name: Compile C++
+        run: cmake --build build --config Release --parallel
+      - name: Run core and UI smoke tests
+        run: ctest --test-dir build -C Release --output-on-failure
+      - name: Package Windows preview
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $project = Join-Path $env:RUNNER_TEMP 'physics_roadmap'
-          flutter --version
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          flutter create --no-pub --platforms=windows --org com.dyerfernando04 --project-name physics_roadmap $project
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          Remove-Item "$project/lib", "$project/test" -Recurse -Force
-          Copy-Item lib, test, assets -Destination $project -Recurse
-          Copy-Item pubspec.yaml, analysis_options.yaml -Destination $project -Force
-          Copy-Item branding/app_icon.ico -Destination "$project/windows/runner/resources/app_icon.ico" -Force
-          $main = Join-Path $project 'windows/runner/main.cpp'
-          (Get-Content $main -Raw).Replace('L"physics_roadmap"', 'L"Physics Roadmap"') | Set-Content $main -Encoding utf8
-          "FLUTTER_PROJECT=$project" >> $env:GITHUB_ENV
-      - name: Resolve dependencies, analyze and test
-        shell: pwsh
-        run: |
-          Set-Location $env:FLUTTER_PROJECT
-          flutter pub get
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          flutter analyze --no-fatal-infos
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          flutter test
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - name: Compile Windows release
-        shell: pwsh
-        run: |
-          Set-Location $env:FLUTTER_PROJECT
-          flutter build windows --release
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - name: Package complete Windows application
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $build = Join-Path $env:FLUTTER_PROJECT 'build/windows'
-          $exe = Get-ChildItem $build -Recurse -Filter 'physics_roadmap.exe' -File | Where-Object { $_.Directory.Name -eq 'Release' -and (Test-Path (Join-Path $_.Directory.FullName 'flutter_windows.dll')) } | Select-Object -First 1
-          if (-not $exe) { throw 'Compiled Windows bundle not found.' }
-          $out = Join-Path $env:RUNNER_TEMP 'PhysicsRoadmap-Windows-x64'
+          $out = Join-Path $env:RUNNER_TEMP 'PhysicsRoadmap-Cpp-Windows-x64'
           New-Item -ItemType Directory -Path $out -Force | Out-Null
-          Copy-Item (Join-Path $exe.Directory.FullName '*') -Destination $out -Recurse -Force
-          if (-not (Test-Path "$out/data/flutter_assets")) { throw 'Flutter assets missing.' }
-          # Bundle app-local Microsoft runtime from the runner's redistributable directory when available.
+          Copy-Item build/Release/physics_roadmap.exe $out
+          & "$env:QT_ROOT_DIR/bin/windeployqt.exe" --release --no-translations --no-compiler-runtime "$out/physics_roadmap.exe"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $vswhere = "${env:ProgramFiles(x86)}/Microsoft Visual Studio/Installer/vswhere.exe"
-          if (Test-Path $vswhere) {
-            $vs = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
-            if ($vs) {
-              $redist = Get-ChildItem "$vs/VC/Redist/MSVC" -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^\d+(\.\d+){1,3}$' } | Sort-Object { [version]$_.Name } -Descending | ForEach-Object { Get-ChildItem "$($_.FullName)/x64" -Directory -Filter 'Microsoft.VC*.CRT' -ErrorAction SilentlyContinue } | Select-Object -First 1
-              if ($redist) { Copy-Item "$($redist.FullName)/*.dll" -Destination $out -Force }
-            }
+          $vs = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if ($vs) {
+            $redist = Get-ChildItem "$vs/VC/Redist/MSVC" -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^\d+(\.\d+){1,3}$' } | Sort-Object { [version]$_.Name } -Descending | ForEach-Object { Get-ChildItem "$($_.FullName)/x64" -Directory -Filter 'Microsoft.VC*.CRT' -ErrorAction SilentlyContinue } | Select-Object -First 1
+            if ($redist) { Copy-Item "$($redist.FullName)/*.dll" $out -Force }
           }
-          Copy-Item docs/WINDOWS-RUN.txt -Destination "$out/START-HERE.txt"
+          foreach ($f in @('physics_roadmap.exe','Qt6Core.dll','Qt6Gui.dll','Qt6Widgets.dll','platforms/qwindows.dll')) {
+            if (-not (Test-Path (Join-Path $out $f))) { throw "Missing $f" }
+          }
+          Copy-Item docs/WINDOWS-RUN.txt "$out/START-HERE.txt"
+          Copy-Item docs/THIRD-PARTY.md "$out/THIRD-PARTY.md"
+          $env:QT_QPA_PLATFORM = 'offscreen'
+          $p = Start-Process -FilePath "$out/physics_roadmap.exe" -ArgumentList '--smoke-test' -PassThru -Wait
+          if ($p.ExitCode -ne 0) { throw "Packaged smoke test failed: $($p.ExitCode)" }
+          Get-ChildItem $out -Recurse -File | ForEach-Object { $hash = (Get-FileHash $_.FullName -Algorithm SHA256).Hash; "$hash  $($_.FullName.Substring($out.Length+1))" } | Set-Content "$out/SHA256SUMS.txt"
           "BUNDLE_PATH=$out" >> $env:GITHUB_ENV
-      - name: Upload Windows ZIP artifact
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
-          name: PhysicsRoadmap-v0.1.0-Windows-x64
+          name: PhysicsRoadmap-Cpp-v0.1.0-Windows-x64
           path: ${{ env.BUNDLE_PATH }}/
           if-no-files-found: error
           retention-days: 14
