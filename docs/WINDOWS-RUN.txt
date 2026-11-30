@@ -1,4 +1,4 @@
-Physics Roadmap v0.0.1 - Windows x64 development preview
+Physics Roadmap v0.1.0 - Windows x64 development preview
 
 Extract the entire archive to a folder. Run physics_roadmap.exe.
 Keep all DLLs and the data folder beside the executable.
@@ -6,4 +6,4 @@ No Flutter, Dart, Node.js or developer toolchain is needed to run it.
 If Windows reports a missing Microsoft Visual C++ runtime, install the official x64 redistributable:
 https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist
 The binary is unsigned. Review the source and build provenance before running.
-This preview has no persistent user data. Theme selection lasts for one session.
+Progress and theme are stored in the OS application-support directory. Use Settings > Export backup before updating. Keep all files in the extracted directory.

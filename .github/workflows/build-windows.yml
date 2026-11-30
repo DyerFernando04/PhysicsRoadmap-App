@@ -26,7 +26,7 @@ jobs:
           flutter create --no-pub --platforms=windows --org com.dyerfernando04 --project-name physics_roadmap $project
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Remove-Item "$project/lib", "$project/test" -Recurse -Force
-          Copy-Item lib, test -Destination $project -Recurse
+          Copy-Item lib, test, assets -Destination $project -Recurse
           Copy-Item pubspec.yaml, analysis_options.yaml -Destination $project -Force
           Copy-Item branding/app_icon.ico -Destination "$project/windows/runner/resources/app_icon.ico" -Force
           $main = Join-Path $project 'windows/runner/main.cpp'
@@ -73,7 +73,7 @@ jobs:
       - name: Upload Windows ZIP artifact
         uses: actions/upload-artifact@v4
         with:
-          name: PhysicsRoadmap-v0.0.1-Windows-x64
+          name: PhysicsRoadmap-v0.1.0-Windows-x64
           path: ${{ env.BUNDLE_PATH }}/
           if-no-files-found: error
           retention-days: 14
