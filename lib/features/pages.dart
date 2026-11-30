@@ -13,7 +13,23 @@ String hours(int m)=>'${(m/60).toStringAsFixed(1)} h';
 Widget gap()=>const SizedBox(height:12);
 class Panel extends StatelessWidget {
   const Panel({super.key,required this.child});final Widget child;
-  @override Widget build(BuildContext context)=>Container(width:double.infinity,margin:const EdgeInsets.only(bottom:12),padding:const EdgeInsets.all(16),decoration:BoxDecoration(color:Theme.of(context).colorScheme.surface,borderRadius:BorderRadius.circular(14),border:Border.all(color:Theme.of(context).colorScheme.outline)),child:child);
+  @override
+  Widget build(BuildContext context) => Container(
+    width: double.infinity,
+    margin: const EdgeInsets.only(bottom: 12),
+    padding: const EdgeInsets.all(16),
+    decoration: BoxDecoration(
+      color: Theme.of(context).colorScheme.surface,
+      borderRadius: BorderRadius.circular(14),
+      border: Border.all(
+        color: Theme.of(context).colorScheme.outline,
+      ),
+    ),
+    child: Material(
+      type: MaterialType.transparency,
+      child: child,
+    ),
+  );
 }
 class PageHeading extends StatelessWidget {
   const PageHeading(this.title,this.subtitle,{super.key});final String title,subtitle;
