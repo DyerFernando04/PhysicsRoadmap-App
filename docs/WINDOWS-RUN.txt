@@ -1,3 +1,9 @@
-PHYSICS ROADMAP — C++ development preview 0.1.0
-Extract the entire ZIP and run physics_roadmap.exe. Keep its DLLs and platforms folder alongside it. No Qt SDK or compiler is required on the user's PC. If the MSVC runtime is absent, the official Microsoft Visual C++ Redistributable may be needed.
-This build is unsigned. Windows may block execution; do not assume a different language fixes code-signing policy. Use a trusted test environment. Export backups from the previous app or web UI and restore in Settings. Data is stored separately in the OS application data directory.
+Physics Roadmap v0.1.0 - Windows x64 development preview
+
+Extract the entire archive to a folder. Run physics_roadmap.exe.
+Keep all DLLs and the data folder beside the executable.
+No Flutter, Dart, Node.js or developer toolchain is needed to run it.
+If Windows reports a missing Microsoft Visual C++ runtime, install the official x64 redistributable:
+https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist
+The binary is unsigned. Review the source and build provenance before running.
+Progress and theme are stored in the OS application-support directory. Use Settings > Export backup before updating. Keep all files in the extracted directory.
